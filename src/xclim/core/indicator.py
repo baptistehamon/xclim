@@ -538,7 +538,8 @@ class Indicator(IndicatorRegistrar):
 
     @staticmethod
     def _parse_indice(compute, passed_parameters):  # noqa: F841
-        """Parse the compute function.
+        """
+        Parse the compute function.
 
         - Metadata is extracted from the docstring
         - Parameters are parsed from the docstring (description, choices), decorator (units), signature (kind, default)
@@ -578,7 +579,8 @@ class Indicator(IndicatorRegistrar):
 
     @classmethod
     def _added_parameters(cls):
-        """Create a list of tuples for arguments to add to the call signature (name, Parameter).
+        """
+        Create a list of tuples for arguments to add to the call signature (name, Parameter).
 
         These can't be in the compute function signature, the class is in charge of removing them
         from the params passed to the compute function, likely through an override of
@@ -1030,7 +1032,8 @@ class Indicator(IndicatorRegistrar):
         return outs
 
     def _bind_call(self, func, **das):
-        """Call function using `__call__` `DataArray` arguments.
+        """
+        Call function using `__call__` `DataArray` arguments.
 
         This will try to bind keyword arguments to `func` arguments. If this fails,
         `func` is called with positional arguments only.
@@ -1063,7 +1066,8 @@ class Indicator(IndicatorRegistrar):
     def _get_translated_metadata(
         cls, locale, var_id=None, names=None, append_locale_name=True
     ):
-        """Get raw translated metadata for the current indicator and a given locale.
+        """
+        Get raw translated metadata for the current indicator and a given locale.
 
         All available translated metadata from the current indicator and those it is
         based on are merged, with the highest priority set to the current one.
@@ -1094,7 +1098,8 @@ class Indicator(IndicatorRegistrar):
         var_id: str | None = None,
         names: Sequence[str] | None = None,
     ):
-        """Format attributes with the run-time values of `compute` call parameters.
+        """
+        Format attributes with the run-time values of `compute` call parameters.
 
         Cell methods and history attributes are updated, adding to existing values.
         The language of the string is taken from the `OPTIONS` configuration dictionary.
@@ -1524,12 +1529,6 @@ class CheckMissingIndicator(Indicator):  # numpydoc ignore=PR01,PR02
                 "Cannot set `missing_options` with `missing` method being from context."
             )
 
-        # Validate hard-coded missing options
-        kls = MISSING_METHODS[self.missing]
-        self._missing = kls.execute
-        if self.missing_options:
-            kls.validate(**self.missing_options)
-
         super().__init__(**kwds)
 
     def _history_string(self, das, params):
@@ -1541,6 +1540,8 @@ class CheckMissingIndicator(Indicator):  # numpydoc ignore=PR01,PR02
 
         if missing != "skip":
             mopts = self.missing_options or OPTIONS[MISSING_OPTIONS].get(missing)
+            if mopts.get("subfreq", "absent") is None:
+                mopts.pop("subfreq")  # impertinent default
             if mopts:
                 opt_str += f", missing_options={mopts}"
 
@@ -1555,17 +1556,19 @@ class CheckMissingIndicator(Indicator):  # numpydoc ignore=PR01,PR02
         outs = super()._postprocess(outs, das, params)
 
         freq = self._get_missing_freq(params)
-        if self.missing != "skip" or freq is False:
+        method = (
+            self.missing if self.missing != "from_context" else OPTIONS[CHECK_MISSING]
+        )
+        if method != "skip" and freq is not False:
             # Mask results that do not meet criteria defined by the `missing` method.
             # This means all outputs must have the same dimensions as the broadcasted inputs (excluding time)
-            options = self.missing_options or OPTIONS[MISSING_OPTIONS].get(
-                self.missing, {}
-            )
+            options = self.missing_options or OPTIONS[MISSING_OPTIONS].get(method, {})
+            misser = MISSING_METHODS[method](**options)
 
             # We flag periods according to the missing method. skip variables without a time coordinate.
             src_freq = self.src_freq if isinstance(self.src_freq, str) else None
             miss = (
-                self._missing(da, freq, src_freq, options, params.get("indexer", {}))
+                misser(da, freq, src_freq, **params.get("indexer", {}))
                 for da in das.values()
                 if "time" in da.coords
             )
