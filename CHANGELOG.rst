@@ -2,23 +2,82 @@
 Changelog
 =========
 
-v0.56.0 (unreleased)
+v0.57.0 (2025-05-22)
 --------------------
-Contributors to this version: Trevor James Smith (:user:`Zeitsperre`), Hui-Min Wang (:user:`Hem-W`), Jack Kit-tai Wong(:user:`jack-ktw`), Adrien Lamarche (:user:`LamAdr`), Éric Dupuis (:user:`coxipi`), Jens de Bruijn (:user:`jensdebruijn`).
+Contributors to this version: Éric Dupuis (:user:`coxipi`), Trevor James Smith (:user:`Zeitsperre`), Juliette Lavoie (:user:`juliettelavoie`), Pascal Bourgault (:user:`aulemahal`), Armin Hofmann (:user:`HofmannGeo`), Baptiste Hamon (:user:`baptistehamon`).
+
+Announcements
+^^^^^^^^^^^^^
+* The ``xclim.sdba`` module has been split from `xclim` into the new package `xsdba <https://github.com/Ouranosinc/xsdba>`_. Users must install `xsdba` from `PyPI` or `conda-forge` in order to maintain `xclim.sdba` functionality. Refer to the `xsdba Migration Guide <https://xsdba.readthedocs.io/en/latest/xclim_migration_guide.html>`_ for more information. (:issue:`2074`, :pull:`2099`).
+
+New indicators and features
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+* New indicator ``xclim.atmos.clearness_index`` computes the `clearness_index` (ratio of downwards solar radiation to extraterrestrial solar radiation). (:pull:`2140`).
+* New conversion indice ``xclim.indices.shortwave_downwelling_radiation_from_clearness_index`` provides the inverse of ``xclim.indices.clearness_index``. (:pull:`2140`).
+* Added ``cooling_degree_days_approximation`` and ``heating_degree_days_approximation`` indices to compute the number of cooling and heating degree days with consideration for daily temperature cycles. (:issue:`1941`, :pull:`2135`).
+* Added dtr in variables.yml. (:issue:`2146`, :pull:`2147`).
+* Added Mahalanobis distance. (:issue:`2151`, :pull:`2157`).
+* Support for ``DataTree`` objects in indicators. All non-empty nodes of the tree must contain all required variables, non-variable parameters are the same for all nodes. (:issue:`2127`, :pull:`2144`).
+* Support for ``Dataset`` and ``DataTree`` objects in ``xclim.core.units.convert_units_to``. Target units are passed as a mapping from variable name to units. Unmentioned variables are left untouched. (:issue:`2127`, :pull:`2144`).
 
 Bug fixes
 ^^^^^^^^^
-* Fix installation instructions in the Contributing guide (:issue:`2088`, :pull:`2089`).
-* Fixed parameter order in typing.cast() causing intermittent errors in solar_zenith_angle calculation. (:issue:`2097`, :pull:`2098`)
-* `xclim` now uses directly `operator` instead of using `xarray`'s derived `get_op` function. A refactoring in `xarray` had changed the position of `get_op` which caused a bug.  (:issue:`2113`, :pull:`2114`).
-    + All other uses of `xarray`'s internal API were also removed (:pull:`2116`).
+* Adjustments were made to the `xclim[docs]` installation recipe to ensure that the documentation builds correctly. The minimum required Python for rendering the documentation is now 3.11. (:pull:`2141`).
+* ``xclim.core.calendar.stack_periods`` was fixed to work with larger-than-daily source timesteps. Users are still encouraged to use ``da.resample(time=FREQ).construct('period')`` when possible. (:issue:`2148`, :pull:`2150`).
+* Updated the ``create_ensemble`` docstring to avoid confusion about how the function aligns realizations with different calendars. (:issue:`2108`, :pull:`2164`).
+* Fixed ``xclim.indices.run_length.find_events`` for multidimensional input using a `cftime` calendar. (:pull:`2172`).
+* ``xclim.ensembles.robustness_fractions`` will now return '0' when all members are invalid (have missing values), avoiding faulty flags in ``robustness_categories``. The latter was also modified to read the ``valid`` fraction and mask its output accordingly. (:issue:`2167`, :pull:`2178`).
+
+Breaking changes
+^^^^^^^^^^^^^^^^
+* ``xclim.sdba`` is now a convenience mapping that imports `xsdba` members instead of being its own submodule. This implies a number of breaking changes (:issue:`2074`, :pull:`2099`, :pull:`2181`):
+    * The sub-module ``xclim.sdba`` is no longer installed by default. Users must install `xsdba` separately using ``pip install xclim[extras]`` or ``{pip|conda} install xsdba``.
+    * Units handling: The "infer" context is no longer used in unit conversion in ``xclim.sdba`` functions.
+    * The `SDBA_EXTRA_OUTPUT` global option can no longer be activated with ``xclim.set_options``; Instead use ``xsdba.set_options`` where the option is now called `EXTRA_OUTPUT`.
+    * The other global variable `SDBA_ENCODE_CF` was removed as it has been rendered obsolete.
+* The previously deprecated functions ``sfcwind_2_uas_vas`` and ``uas_vas_2_sfcwind`` have been removed. (:pull:`2139`).
+* ``xclim.testing.open_dataset`` has been significantly modified and is now a thin wrapper for the ``nimbus`` testing data fetching class. It also no longer supports the ``dap_url`` parameter. Contributors are encouraged to consult the documentation pertaining to ``xclim.testing.utils.nimbus`` for the new approach to fetching testing data. (:pull:`2139`).
+* The `xclim[dev]` installation recipe now requires `pytest-timeout` for ending stalled tests. (:pull:`2176`).
+
+Internal changes
+^^^^^^^^^^^^^^^^
+* Added a `pre-commit` hook for formatting BibTeX files and reformatted existing BibTeX files. (:pull:`2135`).
+* `pre-commit` hooks have been updated to their latest versions. (:pull:`2141`).
+* Updated a deprecated `pathlib` usage in the `xclim` documentation that was causing failures under Python 3.13. (:pull:`2141`).
+* Call signatures for most ``op`` arguments in `xclim` have been updated to use 'Literal' types instead of 'str'. This change is intended to improve type checking and code clarity. (:issue:`1810`, :pull:`2168`).
+* Changes to `pylint` configuration and to address low-hanging `pylint` issues. (:pull:`2170`).
+* The ``pyproject.toml`` file has been adjusted to leverage `pytest-timeout` with a maximum session time of 15 minutes and a maximum test duration of five (5) minutes. (:pull:`2176`).
+* Fixed a bug present in tests due to the `netcdf4` engine found in ``test_wind.py`` that was causing failures when run in parallel. (:issue:`2179`, :pull:`2176`).
+* Faster backend for run length computations where the time is unchunked. ``xclim.indices.run_length._cumsum_reset`` was rewritten to include the fast track which is called with ``xclim.indices.run_length._cumsum_reset_np``. The slow track uses ``xclim.indices.run_length._cumsum_reset_xr`` which preserves all functionalities of the old ``xclim.indices.run_length._cumsum_reset``. (:pull:`2136`).
+
+v0.56.0 (2025-03-27)
+--------------------
+Contributors to this version: Trevor James Smith (:user:`Zeitsperre`), Hui-Min Wang (:user:`Hem-W`), Jack Kit-tai Wong (:user:`jack-ktw`), Adrien Lamarche (:user:`LamAdr`), Éric Dupuis (:user:`coxipi`), Jens de Bruijn (:user:`jensdebruijn`), Pascal Bourgault (:user:`aulemahal`), Sarah Gammon (:user:`SarahG-579462`).
+
+New indicators
+^^^^^^^^^^^^^^
+* Added standardized indicators for hydrology: ``xclim.land.standardized_streamflow_index`` and ``xclim.land.standardized_groundwater_index``. (:issue:`1444`, :pull:`1877`).
+
+Bug fixes
+^^^^^^^^^
+* Fix installation instructions in the Contributing guide. (:issue:`2088`, :pull:`2089`).
+* Fixed parameter order in typing.cast() causing intermittent errors in solar_zenith_angle calculation. (:issue:`2097`, :pull:`2098`).
+* `xclim` now uses the `operator` standard library instead of using `xarray`'s derived ``get_op`` function. A refactoring in `xarray` had changed the position of `get_op` which caused breakage. (:issue:`2113`, :pull:`2114`).
+    * All other uses of `xarray`'s internal API were also removed. (:pull:`2116`).
 * Fixed an issue with star-annotated call signatures to maintain Python 3.10 compatibility. (:pull:`2116`).
+* Fixed ``to_agg_units`` that was converting units of temperature differences prematurely, without changing the values accordingly in the related DataArrays. (:issue:`2121`, :pull:`2122`).
+* ``get_calendar`` now supports ``pandas.DatetimeIndex``. `xclim` no longer uses ``xarray.cftime_range``, which has been deprecated. (:pull:`2130`).
+* Avoid unnecessary time resampling in ``xclim.indices.stats.preprocess_standardized_index`` when `freq` is not `None` but the same as the input data. (:issue:`2111`, :pull:`2112`).
+* Fixed an issue with ``fire_season`` that made it fail with datasets having non-uniform chunks. (:issue:`2129`, :pull:`2132`).
 
 Breaking changes
 ^^^^^^^^^^^^^^^^
 * `xclim` no longer supports Python 3.10. The minimum required version is now Python 3.11. (:pull:`2082`).
-    * Reverted: Extended support for Python3.10 will continue until further notice. (:pull:`2100`).
+    * **Reverted**: Extended support for Python3.10 will continue until further notice. (:pull:`2100`).
 * The minimum versions of several key dependencies have been raised (`numpy` >=1.24.0; `scikit-learn` >=1.2.0; `scipy` >=1.11.0). (:pull:`2082`).
+* To ensure consistent naming of converters, the following indices have been deprecated with replacements. Changes will be made permanent in `xclim` v0.57.0. (:issue:`2039`, :pull:`2117`):
+    * ``sfcwind_2_uas_vas``: Use ``sfcwind_to_uas_vas`` instead.
+    * ``uas_vas_2_sfcwind``: Use ``uas_vas_to_sfcwind`` instead.
 
 Internal changes
 ^^^^^^^^^^^^^^^^
@@ -31,11 +90,7 @@ Internal changes
 * The `xclim` documentation now has a ``support`` page for detailing the project's usage and version support policies. (:pull:`2100`).
 * The indicator `heat_wave_index` now uses `hot_spell_total_length` index. The `heat_wave_index` index is identical to `hot_spell_total_length` and will be dropped in future versions. (:issue:`2031`, :pull:`2102`).
 * Updated pre-commit hooks to their latest versions. (:pull:`2116`).
-
-New indicators
-^^^^^^^^^^^^^^
-* Added standardized indicators for hydrology: ``xclim.land.standardized_streamflow_index`` and ``xclim.landstandardized_groundwater_index``.  (:issue:`1444`, :pull:`1877`).
-
+* ``.. math::`` tags in documentation are now properly indented with three (3) spaces. (:pull:`2128`).
 
 v0.55.1 (2025-02-26)
 --------------------

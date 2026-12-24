@@ -646,7 +646,7 @@ def _fire_season(
     return season_mask
 
 
-def _fire_weather_calc(  # noqa: C901
+def _fire_weather_calc(  # noqa: C901  # pylint: disable=R0912, R0915
     tas, pr, rh, ws, snd, mth, lat, season_mask, dc0, dmc0, ffmc0, winter_pr, **params
 ):
     """Primary function computing all Fire Weather Indexes. DO NOT CALL DIRECTLY, use `fire_weather_ufunc` instead."""
@@ -662,7 +662,7 @@ def _fire_weather_calc(  # noqa: C901
         ind_prevs["DC"][np.isnan(dc0)] = params["dc_start"]
         ind_prevs["DMC"][np.isnan(dmc0)] = params["dmc_start"]
         ind_prevs["FFMC"][np.isnan(ffmc0)] = params["ffmc_start"]
-    elif season_method != "mask":
+    elif isinstance(season_method, str) and season_method != "mask":
         # "mask" means it was passed as an arg. Other values are methods so we compute.
         season_mask = _fire_season(
             tas,
@@ -1006,7 +1006,7 @@ def fire_weather_ufunc(  # noqa: C901 # numpydoc ignore=PR01,PR02
 
     .. math::
 
-        DC_0 = DC_{start} +  F_{dry-dc} * N_{dry}
+       DC_0 = DC_{start} +  F_{dry-dc} * N_{dry}
 
     The last significant precipitation event is the last day when precipitation was greater or equal to "prec_thresh".
     The same happens for the DMC, with corresponding parameters.
@@ -1016,7 +1016,7 @@ def fire_weather_ufunc(  # noqa: C901 # numpydoc ignore=PR01,PR02
 
     .. math::
 
-        DC_0 = F_{dry-dc} * N_{dry}
+       DC_0 = F_{dry-dc} * N_{dry}
 
     Where the current day is also included in the determination of :math:`N_{dry}` (:math:`DC_0` can thus be 0).
     Finally, for this "GFWED" mode, if snow cover is provided, a second check is performed: the dry start procedure is
@@ -1669,7 +1669,7 @@ def fire_season(
         ds = ds.unify_chunks()
     ds = ds.transpose(..., "time")
 
-    tmpl = xr.full_like(tas, np.nan)
+    tmpl = xr.full_like(ds.tas, np.nan)
     out = ds.map_blocks(_apply_fire_season, template=tmpl, kwargs=kwargs)
     out.attrs["units"] = ""
     return out
